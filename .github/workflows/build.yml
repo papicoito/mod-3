@@ -1,0 +1,27 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: compilar
+        run: |
+          unzip -o "$(ls *.zip | head -1)" -d proyecto
+          cd proyecto
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew build 2>&1 | tee log.txt || {
+            grep -A4 -E 'error:|What went wrong' log.txt | head -40 > fallo.txt
+            msg=$(sed -e 's/%/%25/g' fallo.txt | awk '{printf "%s%%0A", $0}')
+            echo "::error::$msg"
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod
+          path: proyecto/build/libs/
